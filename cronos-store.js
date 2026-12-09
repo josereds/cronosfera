@@ -1375,6 +1375,16 @@
       orders.push(order); write(NS.orders, orders);
       return Promise.resolve(order);
     }
+    if (!order.userId) {
+      // Los invitados pueden crear el pedido, pero RLS impide devolver la fila.
+      var row = mapOrderToDb(order);
+      row.id = global.crypto.randomUUID();
+      row.created_at = nowIso();
+      return sb.from('orders').insert(row).then(function (res) {
+        if (res.error) throw new Error(mapAuthError(res.error));
+        return mapOrderFromDb(row);
+      });
+    }
     return sb.from('orders').insert(mapOrderToDb(order)).select().single().then(function (res) {
       if (res.error) throw new Error(mapAuthError(res.error));
       return hydrateOrders().then(function () { return mapOrderFromDb(res.data); });
