@@ -11,7 +11,7 @@
           "value": "cronosfera-beta.vercel.app"
         }
       ],
-      "destination": "https://cronosfera.co/",
+      "destination": "https://www.cronosfera.co/",
       "permanent": true
     },
     {
@@ -22,7 +22,7 @@
           "value": "cronosfera-beta.vercel.app"
         }
       ],
-      "destination": "https://cronosfera.co/:path*",
+      "destination": "https://www.cronosfera.co/:path*",
       "permanent": true
     }
   ],
