@@ -81,6 +81,7 @@
           + '<div class="cart-item-info">'
           +   '<div class="cart-item-brand">' + escapeHtml(p.brand) + '</div>'
           +   '<div class="cart-item-model">' + escapeHtml(p.model) + '</div>'
+          +   (p.ref ? '<div class="cart-item-ref">Ref. ' + escapeHtml(p.ref) + '</div>' : '')
           +   '<div class="cart-item-price">' + cop(p.price) + '</div>'
           + '</div>'
           + '<div class="cart-item-qty">'

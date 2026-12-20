@@ -1715,6 +1715,15 @@
   var ORDER_STATUS_LABEL = { pendiente: 'Pendiente', contactado: 'Contactado', pagado: 'Pagado', rechazado: 'Rechazado', cancelado: 'Cancelado' };
   var PAYMENT_METHOD_LABEL = { wompi: 'Tarjeta / PSE (Wompi)', whatsapp: 'WhatsApp' };
 
+  // Un mismo modelo (p. ej. Casio LQ24B) tiene muchas referencias de color o
+  // acabado, así que el pedido se identifica por la referencia exacta. Los
+  // pedidos guardan `ref` desde siempre; si faltara, se toma del producto.
+  function orderItemLabel(it) {
+    var ref = it.ref || ((it.productId && Store.getProduct(it.productId)) || {}).ref || '';
+    return '<span class="mono">' + escapeHtml(ref || 'Sin referencia') + '</span>'
+      + ' <span class="row-meta">' + escapeHtml(it.brand + ' ' + it.model) + ' ×' + it.qty + '</span>';
+  }
+
   function renderPedidos(pane) {
     var orders = Store.getOrders();
 
@@ -1737,7 +1746,7 @@
               + '</div>'
               + '<div class="req-card-meta">'
               +   '<div><span>Dirección</span><strong>' + escapeHtml((c.address || '—') + (c.city ? ' · ' + c.city : '')) + '</strong></div>'
-              +   '<div><span>Artículos</span><strong>' + (o.items || []).map(function (it) { return escapeHtml(it.brand + ' ' + it.model + ' ×' + it.qty); }).join(', ') + '</strong></div>'
+              +   '<div><span>Artículos</span><strong>' + (o.items || []).map(orderItemLabel).join('<br>') + '</strong></div>'
               + '</div>'
               + (c.notes ? '<div class="req-card-foot" style="background:var(--surface-2); color:var(--muted);">Notas del cliente: ' + escapeHtml(c.notes) + '</div>' : '')
               + '<div class="req-card-actions">'

@@ -1149,6 +1149,12 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
+.cart-item-ref {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  color: var(--muted, #999);
+}
+
 .cart-item-price {
   font-family: var(--font-mono, monospace);
   font-size: 13px;

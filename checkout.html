@@ -541,6 +541,7 @@
             + '<div class="summary-item-info">'
             +   '<div class="b">' + escapeHtml(p.brand) + '</div>'
             +   '<div class="m">' + escapeHtml(p.model) + '</div>'
+            +   (p.ref ? '<div class="q">Ref. ' + escapeHtml(p.ref) + '</div>' : '')
             +   '<div class="q">Cantidad: ' + p.qty + '</div>'
             + '</div>'
             + '<div class="p">' + cop(p.lineTotal) + '</div>'
@@ -675,7 +676,7 @@
         var btn = document.getElementById('whatsappBtn');
         if (!payments.whatsappNumber) return;
         var lines = order.items.map(function (it) {
-          return '• ' + it.brand + ' ' + it.model + ' ×' + it.qty + ' — ' + cop(it.lineTotal);
+          return '• ' + it.brand + ' ' + it.model + (it.ref ? ' (Ref. ' + it.ref + ')' : '') + ' ×' + it.qty + ' — ' + cop(it.lineTotal);
         }).join('\n');
         var text = 'Hola, quiero confirmar mi pedido ' + order.reference + ' en Cronosfera:\n\n'
           + lines + '\n\nTotal: ' + cop(total) + '\n\n'
