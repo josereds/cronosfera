@@ -1713,7 +1713,22 @@
   // ============== PEDIDOS ==============
   var ORDER_STATUS_CLASS = { pendiente: 'pending', contactado: 'scheduled', pagado: 'approved', rechazado: 'rejected', cancelado: 'closed' };
   var ORDER_STATUS_LABEL = { pendiente: 'Pendiente', contactado: 'Contactado', pagado: 'Pagado', rechazado: 'Rechazado', cancelado: 'Cancelado' };
-  var PAYMENT_METHOD_LABEL = { wompi: 'Tarjeta / PSE (Wompi)', whatsapp: 'WhatsApp' };
+  var PAYMENT_METHOD_LABEL = { wompi: 'Wompi', whatsapp: 'WhatsApp' };
+  // El servidor guarda 'wompi:<tipo>' con el medio real que reporta Wompi.
+  var WOMPI_TYPE_LABEL = {
+    CARD: 'Tarjeta', PSE: 'PSE', NEQUI: 'Nequi', DAVIPLATA: 'Daviplata',
+    BANCOLOMBIA_TRANSFER: 'Botón Bancolombia', BANCOLOMBIA_QR: 'QR Bancolombia',
+    BANCOLOMBIA_COLLECT: 'Corresponsal Bancolombia', BANCOLOMBIA_BNPL: 'Compra y paga después Bancolombia',
+    SU_PLUS: 'SU+ Pay', PCOL: 'Puntos Colombia'
+  };
+  function paymentMethodLabel(m) {
+    if (!m) return '—';
+    if (m.indexOf('wompi:') === 0) {
+      var t = m.slice(6);
+      return (WOMPI_TYPE_LABEL[t] || t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, ' ')) + ' (Wompi)';
+    }
+    return PAYMENT_METHOD_LABEL[m] || m;
+  }
 
   // Un mismo modelo (p. ej. Casio LQ24B) tiene muchas referencias de color o
   // acabado, así que el pedido se identifica por la referencia exacta. Los
@@ -1728,7 +1743,7 @@
     var orders = Store.getOrders();
 
     pane.innerHTML = ''
-      + '<div class="catalogo-head"><p class="page-desc">Pedidos creados desde el checkout de la tienda. Los pagos con Wompi actualizan el estado automáticamente; los coordinados por WhatsApp hay que confirmarlos acá manualmente cuando se cierre el pago.</p></div>'
+      + '<div class="catalogo-head"><p class="page-desc">Pedidos creados desde el checkout de la tienda. Los pagos con Wompi se actualizan solos cuando Wompi los confirma (estado y medio de pago); los coordinados por WhatsApp hay que marcarlos como pagados acá cuando se cierre el pago.</p></div>'
       + (orders.length === 0
         ? '<div class="empty-state"><h3>Sin pedidos todavía</h3><p>Cuando un cliente complete el checkout en la tienda, el pedido aparecerá acá.</p></div>'
         : '<div class="req-grid">' + orders.map(function (o) {
@@ -1741,7 +1756,7 @@
               + '<div class="req-card-meta">'
               +   '<div><span>Referencia</span><strong class="mono">' + escapeHtml(o.reference) + '</strong></div>'
               +   '<div><span>Total</span><strong>' + Store.formatCOP(o.total) + '</strong></div>'
-              +   '<div><span>Método</span><strong>' + (PAYMENT_METHOD_LABEL[o.paymentMethod] || '—') + '</strong></div>'
+              +   '<div><span>Método</span><strong>' + escapeHtml(paymentMethodLabel(o.paymentMethod)) + '</strong></div>'
               +   '<div><span>Fecha</span><strong>' + new Date(o.createdAt).toLocaleString('es-CO') + '</strong></div>'
               + '</div>'
               + '<div class="req-card-meta">'

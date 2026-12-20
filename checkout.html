@@ -662,7 +662,8 @@
           script.setAttribute('data-redirect-url', redirectUrl);
           if (signature) script.setAttribute('data-signature:integrity', signature);
           mount.appendChild(script);
-          Store.updateOrder(order.id, { paymentMethod: 'wompi' }).catch(function (e) { console.error('[checkout] updateOrder', e); });
+          // El método de pago lo registra el servidor cuando Wompi confirma
+          // la transacción (api/wompi-webhook y api/wompi-confirm).
         }
 
         if (payments.wompiIntegritySecret) {
@@ -689,7 +690,13 @@
         var waUrl = 'https://api.whatsapp.com/send?phone=' + encodeURIComponent(payments.whatsappNumber) + '&text=' + encodeURIComponent(text);
         btn.setAttribute('href', waUrl);
         btn.onclick = function () {
-          Store.updateOrder(order.id, { paymentMethod: 'whatsapp', status: 'contactado' }).catch(function (e) { console.error('[checkout] updateOrder', e); });
+          // El cliente no tiene permiso para modificar pedidos (RLS): lo hace el
+          // servidor. keepalive deja terminar la petición aunque se cambie de pestaña.
+          fetch('/api/order-whatsapp', {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: order.id })
+          }).catch(function (e) { console.error('[checkout] order-whatsapp', e); });
           Store.clearCart();
           renderWhatsappConfirm(order);
           show('checkoutConfirm');
@@ -709,39 +716,41 @@
       }
 
       // Wompi redirige de vuelta con "?id=<id de transacción>" agregado a la
-      // data-redirect-url que le dimos. Esta consulta usa el endpoint público
-      // de solo lectura de Wompi (no requiere el secreto de integridad, solo
-      // la llave pública para elegir sandbox vs producción). No hay backend en
-      // este sitio para verificar esto contra credenciales reales todavía —
-      // al conectar la llave de Wompi real, confirmar que el endpoint y el
-      // formato de respuesta (data.status: APPROVED/PENDING/DECLINED/...)
-      // siguen vigentes en la documentación actual de Wompi antes de confiar
-      // en este flujo para pagos reales.
+      // data-redirect-url. El servidor (api/wompi-confirm) consulta Wompi y
+      // actualiza el pedido; el navegador no puede hacerlo (RLS). Si el
+      // servidor falla, se consulta Wompi directo solo para mostrar el estado:
+      // el pedido igual se actualiza después por el webhook.
       function renderConfirmView(orderId, transactionId) {
         var order = Store.getOrder(orderId);
         document.getElementById('confirmBox').innerHTML = '<div class="spinner"></div><p>Verificando tu pago…</p>';
 
-        if (!payments.wompiPublicKey) {
-          renderConfirmResult('fail', 'No pudimos verificar el pago', 'Falta la conexión con Wompi. Contacta a la tienda con la referencia de tu pedido.', order);
-          return;
+        function fromServer() {
+          return fetch('/api/wompi-confirm?id=' + encodeURIComponent(transactionId))
+            .then(function (r) { return r.json(); })
+            .then(function (json) {
+              if (!json || !json.ok) throw new Error((json && json.error) || 'sin respuesta');
+              return { status: json.status, reference: json.reference };
+            });
         }
-        var isSandbox = payments.wompiPublicKey.indexOf('pub_test_') === 0;
-        var base = isSandbox ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
+        function fromWompi() {
+          var isSandbox = (payments.wompiPublicKey || '').indexOf('pub_test_') === 0;
+          var base = isSandbox ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
+          return fetch(base + '/transactions/' + encodeURIComponent(transactionId))
+            .then(function (r) { return r.json(); })
+            .then(function (json) { return { status: json && json.data ? json.data.status : null, reference: json && json.data ? json.data.reference : null }; });
+        }
 
-        fetch(base + '/transactions/' + encodeURIComponent(transactionId))
-          .then(function (r) { return r.json(); })
-          .then(function (json) {
-            var status = json && json.data ? json.data.status : null;
-            if (status === 'APPROVED') {
-              if (order) Store.updateOrder(order.id, { status: 'pagado', wompiTransactionId: transactionId }).catch(function (e) { console.error('[checkout] updateOrder', e); });
+        fromServer()
+          .catch(function (e) { console.error('[checkout] wompi-confirm', e); return fromWompi(); })
+          .then(function (r) {
+            var shown = order || (r.reference ? { reference: r.reference } : null);
+            if (r.status === 'APPROVED') {
               Store.clearCart();
-              renderConfirmResult('ok', '¡Pago aprobado!', 'Gracias por tu compra. Te contactaremos para coordinar el envío.', order);
-            } else if (status === 'PENDING') {
-              if (order) Store.updateOrder(order.id, { wompiTransactionId: transactionId }).catch(function (e) { console.error('[checkout] updateOrder', e); });
-              renderConfirmResult('pending', 'Pago en proceso', 'Wompi todavía está confirmando tu pago. Te avisaremos apenas se apruebe.', order);
+              renderConfirmResult('ok', '¡Pago aprobado!', 'Gracias por tu compra. Te contactaremos para coordinar el envío.', shown);
+            } else if (r.status === 'PENDING') {
+              renderConfirmResult('pending', 'Pago en proceso', 'Wompi todavía está confirmando tu pago. Te avisaremos apenas se apruebe.', shown);
             } else {
-              if (order) Store.updateOrder(order.id, { status: 'rechazado', wompiTransactionId: transactionId }).catch(function (e) { console.error('[checkout] updateOrder', e); });
-              renderConfirmResult('fail', 'El pago no se completó', 'Tu pago fue rechazado o cancelado. Puedes intentarlo de nuevo desde el carrito.', order);
+              renderConfirmResult('fail', 'El pago no se completó', 'Tu pago fue rechazado o cancelado. Puedes intentarlo de nuevo desde el carrito.', shown);
             }
           })
           .catch(function () {
